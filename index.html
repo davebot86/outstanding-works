@@ -85,6 +85,7 @@ td.h{color:#fff;font-weight:600;text-align:center}
 .out{padding:10px 12px;background:var(--card);border:1px solid var(--line);border-radius:10px;margin-bottom:6px}
 .out b{display:block}.out p{margin:4px 0 0;font-size:14px}
 .ban{padding:12px 14px;border-radius:12px;margin:12px 0 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center;border:1px solid var(--line);background:var(--card)}.ban b{flex:1 1 200px}.ban.warn{border-color:var(--mid)}.ban.draft{border-color:var(--acc)}
+.inst{margin:12px 0 0;padding:16px;border:1.5px solid var(--acc);border-radius:14px;background:var(--card)}.inst h3{margin:0 0 8px;font-family:"Cormorant Garamond",Georgia,serif;font-size:22px;line-height:1.1}.inst ol{margin:0 0 10px;padding-left:22px}.inst li{margin:6px 0}.inst .k{display:inline-flex;align-items:center;gap:4px;padding:1px 7px;border:1px solid var(--line);border-radius:7px;background:var(--bg);font-weight:600;color:#0a84ff}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;display:none;z-index:30}
 footer{text-align:center;font-size:12px;color:var(--mute);padding:20px}
 [hidden]{display:none!important}
@@ -99,6 +100,7 @@ footer{text-align:center;font-size:12px;color:var(--mute);padding:20px}
 <nav><button id="tWalk" class="on">Walk</button><button id="tRep">Report</button></nav>
 <main>
 <section id="vWalk">
+  <div id="inst"></div>
   <div id="banner"></div>
   <span class="lab">Block</span><div class="chips" id="blocks"></div>
   <span class="lab">Level</span><div class="chips" id="levels"></div>
@@ -107,6 +109,7 @@ footer{text-align:center;font-size:12px;color:var(--mute);padding:20px}
   <h2 id="hereH">Walked here</h2>
   <div class="list" id="rooms"></div>
   <details style="margin-top:24px"><summary class="hint" style="cursor:pointer">Your name and data</summary>
+    <div class="tool"><button id="howInst">How to save the app to your home screen</button></div>
     <label for="walker">Your name (goes on every record)</label><input id="walker" placeholder="e.g. Dave Ray" autocomplete="name">
     <div class="tool"><button id="offl">Save all plans for no-signal use</button></div><p class="hint" id="offs"></p>
     <div class="tool"><button id="bkCopy">Copy backup of all records</button><button id="bkRest">Restore from backup</button></div>
@@ -117,7 +120,7 @@ footer{text-align:center;font-size:12px;color:var(--mute);padding:20px}
 </section>
 <section id="vRep" hidden></section>
 </main>
-<footer>Product by DaveBot · v1.1 · 02/12/26 · Plans: EPR 03 series apartment plans and 02 series basement GAs, L0 Area MU zones (EPR 68-0010 P04 mark-up Rev2), as used in the Critical Quality Check</footer>
+<footer>Product by DaveBot · v1.2 · 02/12/26 · Plans: EPR 03 series apartment plans and 02 series basement GAs, L0 Area MU zones (EPR 68-0010 P04 mark-up Rev2), as used in the Critical Quality Check</footer>
 
 <div class="sheet" id="sheet"><div class="panel">
  <div id="cap">
@@ -383,6 +386,24 @@ $('vRep').addEventListener('click',async e=>{if(e.target.id==='dlPdf')return pdf
 
 const tabs={tWalk:'vWalk',tRep:'vRep'};
 Object.keys(tabs).forEach(t=>$(t).onclick=()=>{Object.entries(tabs).forEach(([k,v])=>{$(k).classList.toggle('on',k===t);$(v).hidden=k!==t});if(t==='tRep')report();else drawWalk()});
+
+/* save-to-home-screen guide */
+const UA=navigator.userAgent,isIOS=/iPhone|iPad|iPod/.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),isAnd=/Android/.test(UA);
+const standalone=window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const inApp=/FBAN|FBAV|Instagram|Line\/|WhatsApp|LinkedInApp|GSA\//.test(UA),notSafari=isIOS&&(/CriOS|FxiOS|EdgiOS/.test(UA)||inApp);
+let bip=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();bip=e;instUI()});
+const SH='<svg width="18" height="22" viewBox="0 0 18 22" aria-hidden="true" style="vertical-align:-4px"><path d="M9 1v13M4.5 5.5 9 1l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 9H2.5v11.5h13V9H12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',PL='<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" style="vertical-align:-3px"><rect x="1" y="1" width="16" height="16" rx="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9 5v8M5 9h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+function instUI(force){const B=$('inst');let hide=false;try{hide=+localStorage.getItem('owaInstHide')>Date.now()}catch(e){}
+  if(standalone||(!force&&hide)||(!force&&!isIOS&&!isAnd)){B.innerHTML='';return}
+  let h='';
+  if(isIOS&&notSafari)h=`<h3>Open this in Safari first</h3><ol><li>Tap the <span class="k">⋯</span> or <span class="k">${SH}</span> button in this browser.</li><li>Choose <b>Open in Safari</b> (or copy the link and paste it into Safari).</li><li>Then follow the save steps that appear there.</li></ol>`;
+  else if(isIOS)h=`<h3>Save the app to your iPhone</h3><ol><li>Tap the Share button <span class="k">${SH}</span> – bottom of the screen, or top right on iPad. If you can't see it, tap the <span class="k">⋯</span> next to the address first.</li><li>Scroll down and tap <span class="k">${PL} Add to Home Screen</span>.</li><li>Check the name says <b>Outstanding</b> and tap <b>Add</b>.</li><li>Open it from the new icon on your home screen, enter your name, then tap <b>Save all plans for no-signal use</b>.</li></ol><p class="hint">Don't delete the icon later – on iPhone that also deletes your records.</p>`;
+  else h=`<h3>Install the app on your phone</h3>${bip?'<div class="tool" style="margin-top:0"><button class="pri" id="instGo">Install now</button></div>':''}<ol><li>Tap Chrome's <span class="k">⋮</span> menu, top right.</li><li>Tap <b>Add to Home screen</b> or <b>Install app</b>, then <b>Install</b>.</li><li>Open it from the new icon, enter your name, then tap <b>Save all plans for no-signal use</b>.</li></ol>`;
+  B.innerHTML=`<div class="inst">${h}<div class="tool" style="margin-bottom:0"><button id="instNo">Hide for now</button></div></div>`}
+$('inst').addEventListener('click',async e=>{if(e.target.id==='instNo'){try{localStorage.setItem('owaInstHide',Date.now()+3*864e5)}catch(err){}$('inst').innerHTML=''}
+  if(e.target.id==='instGo'&&bip){bip.prompt();try{await bip.userChoice}catch(err){}bip=null;instUI()}});
+$('howInst').onclick=()=>{instUI(true);window.scrollTo({top:0,behavior:'smooth'})};
+instUI();
 drawWalk();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
