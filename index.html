@@ -117,7 +117,7 @@ footer{text-align:center;font-size:12px;color:var(--mute);padding:20px}
 </section>
 <section id="vRep" hidden></section>
 </main>
-<footer>Product by DaveBot · v1.0 · 02/12/26 · Plans: EPR 03 series apartment plans and 02 series basement GAs, L0 Area MU zones (EPR 68-0010 P04 mark-up Rev2), as used in the Critical Quality Check</footer>
+<footer>Product by DaveBot · v1.1 · 02/12/26 · Plans: EPR 03 series apartment plans and 02 series basement GAs, L0 Area MU zones (EPR 68-0010 P04 mark-up Rev2), as used in the Critical Quality Check</footer>
 
 <div class="sheet" id="sheet"><div class="panel">
  <div id="cap">
@@ -318,7 +318,7 @@ function report(){
   <p class="hint">Each room has ${N} Borough items (${STAGES.map(g=>ITEMS.filter(x=>x[0]===g).length+' '+g.toLowerCase()).join(', ')}). % = items not marked outstanding ÷ all items, across the rooms recorded so far.</p>
   <h2>By block</h2><div class="list">${used.map(b=>{const rs=R.filter(r=>r.b===b),s=pct(rs);return `<div class="row"><span class="n">${esc(BN(b))}<small>${new Set(rs.map(r=>r.l+'|'+r.u)).size} apartments/areas · ${rs.length} rooms</small></span><span class="bar"><i style="width:${s}%;background:${col(s)}"></i></span><span class="pc">${s}%</span></div>`}).join('')||'<p class="hint">Walk somewhere first.</p>'}</div>
   ${used.length?`<h2>Level by block</h2><div class="scroll"><table><tr><th>Level</th>${used.map(b=>`<th>${esc(b==='BAS'?'Base':b)}</th>`).join('')}</tr>${L.map(l=>`<tr><td>${esc(LBL(l))}</td>${used.map(b=>cell(b,l)).join('')}</tr>`).join('')}</table></div>`:''}
-  <p class="hint">${S.exp?'Last exported '+new Date(S.exp).toLocaleString('en-GB',{dateStyle:'short',timeStyle:'short'})+' · ':''}${S.rooms.filter(r=>(r.saved||0)>S.exp).length} records not exported yet</p><div class="tool"><button class="pri" id="cpCsv">Copy CSV for drop line</button><button id="cpTx">Copy summary</button><button id="dlCsv">Download CSV</button><button id="dlPh">Download photos</button></div>
+  <p class="hint">${S.exp?'Last exported '+new Date(S.exp).toLocaleString('en-GB',{dateStyle:'short',timeStyle:'short'})+' · ':''}${S.rooms.filter(r=>(r.saved||0)>S.exp).length} records not exported yet</p><div class="tool"><button class="pri" id="cpCsv">Copy CSV for drop line</button><button id="cpTx">Copy summary</button><button class="pri" id="dlPdf">Download PDF report</button><button id="dlCsv">Download CSV</button><button id="dlPh">Download photos</button></div>
   <h2>Outstanding works</h2>${outs||'<p class="hint">Nothing outstanding where walked.</p>'}`;
   document.querySelectorAll('[data-pk]').forEach(async im=>{im.src=await pUrl(im.dataset.pk)});
 }
@@ -330,10 +330,56 @@ const copy=async s=>{try{await navigator.clipboard.writeText(s);toast('Copied �
 const dl=(blob,name)=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)};
 const day=()=>new Date().toISOString().slice(0,10);
 const loadZip=()=>window.JSZip?Promise.resolve():new Promise((r,j)=>{const x=document.createElement('script');x.src='jszip.min.js';x.onload=r;x.onerror=j;document.head.appendChild(x)});
+const loadPdf=()=>window.jspdf?Promise.resolve():new Promise((r,j)=>{const x=document.createElement('script');x.src='jspdf.umd.min.js';x.onload=r;x.onerror=j;document.head.appendChild(x)});
+const imgEl=src=>new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=j;i.src=src});
+const toJpg=(im,maxW,crop)=>{const c=crop||{x:0,y:0,w:im.naturalWidth,h:im.naturalHeight},sc=Math.min(1,maxW/c.w),cv=document.createElement('canvas');cv.width=Math.round(c.w*sc);cv.height=Math.round(c.h*sc);const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);x.drawImage(im,c.x,c.y,c.w,c.h,0,0,cv.width,cv.height);return {d:cv.toDataURL('image/jpeg',.82),w:cv.width,h:cv.height,cv,x,sc}};
+const RGB={ok:[47,122,85],mid:[184,134,43],bad:[180,71,47]};const rgb=p=>p>=90?RGB.ok:p>=50?RGB.mid:RGB.bad;
+const pt=t=>String(t??'').replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[^\x20-\x7E\xA0-\xFF–—•…]/g,'');
+async function pdfReport(){const R=S.rooms;if(!R.length){toast('Nothing recorded yet');return}const b=$('dlPdf');b.disabled=true;b.textContent='Building PDF…';
+ try{await loadPdf();const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a4'}),W=210,H=297,M=14;let y=M,page=1;
+  const foot=()=>{doc.setFontSize(8);doc.setTextColor(120);doc.text('SJWS · Outstanding Works Assistant · Borough · Multiplex – Built to Outperform',M,H-8);doc.text('Product by DaveBot · page '+page,W-M,H-8,{align:'right'});doc.setTextColor(0)};
+  const newPage=()=>{foot();doc.addPage();page++;y=M};
+  const need=h=>{if(y+h>H-16)newPage()};
+  const head=(t,sz=16)=>{need(sz*.6+4);doc.setFont('times','bold');doc.setFontSize(sz);doc.text(pt(t),M,y+sz*.35);y+=sz*.5+3;doc.setFont('helvetica','normal')};
+  const para=(t,sz=10,col=0)=>{doc.setFontSize(sz);doc.setTextColor(col);const L=doc.splitTextToSize(pt(t),W-2*M);L.forEach(l=>{need(sz*.45);doc.text(l,M,y+sz*.35);y+=sz*.45});doc.setTextColor(0);y+=1.5};
+  const bar=(label,p,sub)=>{need(10);doc.setFontSize(10);doc.text(pt(label),M,y+4);if(sub){doc.setFontSize(8);doc.setTextColor(110);doc.text(pt(sub),M,y+8);doc.setTextColor(0)}const bx=W-M-70;doc.setFillColor(228,224,218);doc.rect(bx,y+1.5,55,3.2,'F');doc.setFillColor(...rgb(p));doc.rect(bx,y+1.5,55*p/100,3.2,'F');doc.setFontSize(10);doc.text(p+'%',W-M,y+4.5,{align:'right'});y+=sub?11:8};
+  /* cover */
+  doc.setFont('times','bold');doc.setFontSize(24);doc.text('Outstanding Works – Borough',M,y+8);y+=14;doc.setFont('helvetica','normal');
+  para(`St John's Wood Square · Report ${new Date().toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'})}${S.walker?' · by '+S.walker:''}`,10,90);
+  y+=2;doc.setFillColor(...rgb(pct(R)));doc.roundedRect(M,y,W-2*M,26,2,2,'F');doc.setTextColor(255);doc.setFont('times','bold');doc.setFontSize(30);doc.text(pct(R)+'%',M+6,y+17);doc.setFont('helvetica','normal');doc.setFontSize(10);
+  doc.text(`Borough items complete where walked`,M+42,y+9);doc.text(`${STAGES.map(g=>g+' '+stagePct(R,g)+'%').join('   ·   ')}`,M+42,y+15);doc.text(`${R.length} rooms/zones · ${R.reduce((s,r)=>s+outN(r),0)} items outstanding · ${R.reduce((s,r)=>s+(r.ph||[]).length,0)} photos`,M+42,y+21);doc.setTextColor(0);y+=32;
+  para(`Each room has ${N} Borough items. % = items not marked outstanding ÷ all items, across the rooms recorded so far.`,8.5,110);
+  const used=BLOCKS.filter(b=>R.some(r=>r.b===b));head('By block',14);used.forEach(bk=>{const rs=R.filter(r=>r.b===bk);bar(BN(bk),pct(rs),`${rs.length} rooms · `+STAGES.map(g=>g.split(' ')[0]+' fix '+stagePct(rs,g)+'%').join(' · '))});
+  head('Level by block',14);used.forEach(bk=>{levels(bk).forEach(l=>{const rs=R.filter(r=>r.b===bk&&r.l===l);if(rs.length)bar(`${BN(bk)} · ${LBL(l)}`,pct(rs),`${rs.length} rooms`)})});
+  /* drawings with numbered pins, then each record */
+  const sorted=R.slice().sort((a,b)=>(a.b+(ORD(a.l)+10)+a.u+a.sh).localeCompare(b.b+(ORD(b.l)+10)+b.u+b.sh));
+  const sheetsUsed=[...new Set(sorted.map(r=>r.sh).filter(Boolean))];const num=new Map();sorted.forEach((r,i)=>num.set(r.id,i+1));
+  const plans={};
+  for(const sh of sheetsUsed){b.textContent='Adding drawings…';try{plans[sh]=await imgEl(sh+'.webp')}catch(e){continue}
+   const im=plans[sh],rs=sorted.filter(r=>r.sh===sh),j=toJpg(im,1800),pw=W-2*M,ph=pw*j.h/j.w,s0=rs[0];
+   newPage();head(`${whereTxt(s0)} – drawing`,14);para(`EPR ${sh} · pins numbered to the room pages that follow`,8.5,110);
+   const hh=Math.min(ph,H-y-40),ww=hh*j.w/j.h;doc.addImage(j.d,'JPEG',M,y,ww,hh);
+   rs.forEach(r=>{const px=M+ww*r.x/100,py=y+hh*r.y/100;doc.setFillColor(...rgb(pct([r])));doc.circle(px,py,3.2,'F');doc.setTextColor(255);doc.setFontSize(7);doc.text(String(num.get(r.id)),px,py+1.1,{align:'center'});doc.setTextColor(0)});
+   y+=hh+4;rs.forEach(r=>para(`${num.get(r.id)}. ${r.name||'Location'} – ${pct([r])}%${outN(r)?' · '+outN(r)+' outstanding':' · complete'}`,9))}
+  for(const r of sorted){b.textContent=`Adding room ${num.get(r.id)}/${sorted.length}…`;newPage();
+   head(`${num.get(r.id)}. ${r.name||'Location'} – ${pct([r])}%`,16);para(`${whereTxt(r)} · ${r.date||''}${r.by?' · '+r.by:''}`,9,100);
+   para(STAGES.map(g=>g+' '+stagePct([r],g)+'%').join('   ·   '),9.5);
+   if(r.sh&&plans[r.sh]){const im=plans[r.sh],IW=im.naturalWidth,IH=im.naturalHeight,cw=IW*.42,chh=cw*.55,cx=Math.max(0,Math.min(IW-cw,IW*r.x/100-cw/2)),cy=Math.max(0,Math.min(IH-chh,IH*r.y/100-chh/2));
+    const j=toJpg(im,1400,{x:cx,y:cy,w:cw,h:chh}),qx=(IW*r.x/100-cx)*j.sc,qy=(IH*r.y/100-cy)*j.sc;j.x.strokeStyle='#e0201b';j.x.lineWidth=Math.max(4,j.w/160);j.x.fillStyle='rgba(224,32,27,.25)';j.x.beginPath();j.x.arc(qx,qy,j.w/28,0,7);j.x.fill();j.x.stroke();
+    const d=j.cv.toDataURL('image/jpeg',.82),pw=W-2*M,phh=pw*j.h/j.w;need(phh+4);doc.setDrawColor(200);doc.addImage(d,'JPEG',M,y,pw,phh);doc.rect(M,y,pw,phh);y+=phh+4}
+   head(outN(r)?'Outstanding Borough items':'All Borough items complete',12);
+   if(outN(r))STAGES.forEach(g=>{const o=r.out.filter(n=>ITEMS.some(x=>x[0]===g&&x[1]===n));if(o.length){para(g,9,110);o.forEach(n=>para('•  '+n,10))}});
+   if(r.note){head('Note',12);para(r.note,10)}
+   if((r.ph||[]).length){head('Photos',12);const cw=(W-2*M-6)/2;let col=0;
+    for(const k of r.ph){const bl=await pGet(k);if(!bl)continue;const u=URL.createObjectURL(bl);try{const im=await imgEl(u),j=toJpg(im,1100),hh=cw*j.h/j.w;if(col===0)need(hh+3);const x=M+col*(cw+6);doc.addImage(j.d,'JPEG',x,y,cw,hh);if(col===1){y+=hh+3;col=0}else{col=1;doc._lastH=hh}}catch(e){}URL.revokeObjectURL(u)}
+    if(col===1)y+=(doc._lastH||0)+3}
+  }
+  foot();dl(doc.output('blob'),`Outstanding-Works-report-${day()}.pdf`);S.exp=Date.now();save();report();toast('PDF report downloaded')
+ }catch(err){toast('Could not build the PDF');console.error(err)}finally{const b2=$('dlPdf');if(b2){b2.disabled=false;b2.textContent='Download PDF report'}}}
 async function photosZip(){const R=S.rooms.filter(r=>(r.ph||[]).length);if(!R.length){toast('No photos yet');return}toast('Packing photos…');await loadZip();const z=new JSZip(),f=t=>String(t||'').replace(/[^A-Za-z0-9.]+/g,'-').replace(/^-|-$/g,'');let n=0;
   for(const r of R){let i=0;for(const k of r.ph){const b=await pGet(k);if(!b)continue;i++;n++;z.file(`${f(BN(r.b))}_${f(LBL(r.l))}${r.u?'_Apt'+f(r.u):''}_${f(r.name)||'location'}_${i}.jpg`,b)}}
   z.file('records.csv',csv());const blob=await z.generateAsync({type:'blob'});dl(blob,`Outstanding-Works-photos-${day()}.zip`);S.exp=Date.now();save();report();toast(n+' photos downloaded')}
-$('vRep').addEventListener('click',async e=>{if(e.target.id==='dlCsv'){dl(new Blob([csv()],{type:'text/csv'}),`Outstanding-Works-${day()}.csv`);S.exp=Date.now();save();report()}if(e.target.id==='dlPh')photosZip();if(e.target.dataset.pk)view(e.target.dataset.pk);if(e.target.id==='cpCsv'){if(await copy(csv())){S.exp=Date.now();save();report()}}if(e.target.id==='cpTx')copy(summary())});
+$('vRep').addEventListener('click',async e=>{if(e.target.id==='dlPdf')return pdfReport();if(e.target.id==='dlCsv'){dl(new Blob([csv()],{type:'text/csv'}),`Outstanding-Works-${day()}.csv`);S.exp=Date.now();save();report()}if(e.target.id==='dlPh')photosZip();if(e.target.dataset.pk)view(e.target.dataset.pk);if(e.target.id==='cpCsv'){if(await copy(csv())){S.exp=Date.now();save();report()}}if(e.target.id==='cpTx')copy(summary())});
 
 const tabs={tWalk:'vWalk',tRep:'vRep'};
 Object.keys(tabs).forEach(t=>$(t).onclick=()=>{Object.entries(tabs).forEach(([k,v])=>{$(k).classList.toggle('on',k===t);$(v).hidden=k!==t});if(t==='tRep')report();else drawWalk()});
